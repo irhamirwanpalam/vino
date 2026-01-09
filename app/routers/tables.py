@@ -25,6 +25,24 @@ def list_tables(db: Session = Depends(get_db)):
     return db.execute(select(BilliardTable).order_by(BilliardTable.table_number)).scalars().all()
 
 
+@router.get("/status")
+def tables_status(db: Session = Depends(get_db)):
+    # return simplified status for UI/tests: table_number, is_active, is_running, id
+    rows = db.execute(select(BilliardTable).order_by(BilliardTable.table_number)).scalars().all()
+    out = []
+    from app.models import Session as PlaySession
+    for r in rows:
+        running = db.query(PlaySession).filter(PlaySession.table_id == r.id, PlaySession.status == 'open').first() is not None
+        out.append({
+            'id': r.id,
+            'table_number': r.table_number,
+            'is_active': bool(r.is_active),
+            'is_running': bool(running),
+            'table_type': getattr(r.table_type, 'name', None) if getattr(r, 'table_type', None) else None,
+        })
+    return out
+
+
 @router.put("/{table_id}", response_model=TableOut)
 def update_table(table_id: int, table_type_id: int | None = None, is_active: bool | None = None, db: Session = Depends(get_db)):
     table = db.get(BilliardTable, table_id)
