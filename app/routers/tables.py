@@ -43,6 +43,7 @@ def tables_status(db: Session = Depends(get_db)):
     return out
 
 
+
 @router.put("/{table_id}", response_model=TableOut)
 def update_table(table_id: int, table_type_id: int | None = None, is_active: bool | None = None, db: Session = Depends(get_db)):
     table = db.get(BilliardTable, table_id)

@@ -20,6 +20,7 @@ from app.routers.pricing import router as pricing_router
 from app.routers.branding import router as branding_router
 from app.routers.invoice import router as invoice_router
 from app.routers.payments import router as payments_router
+from app.routers.audit import router as audit_router
 from app.routers import ui
 
 app = FastAPI(title="Billing Billiard API")
@@ -45,6 +46,7 @@ app.include_router(pricing_router)
 app.include_router(branding_router)
 app.include_router(invoice_router)
 app.include_router(payments_router)
+app.include_router(audit_router)
 
 # =====================
 # STARTUP

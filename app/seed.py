@@ -1,6 +1,7 @@
 from sqlalchemy import select
 from .database import SessionLocal
 from .models import TableType, BilliardTable, Promo
+from .models import Product
 
 
 def seed_initial_data():
@@ -34,6 +35,18 @@ def seed_initial_data():
                 default_type_id = type_9.id if n <= 15 else type_7.id
                 db.add(BilliardTable(table_number=n, table_type_id=default_type_id, is_active=True))
 
+        db.commit()
+
+        # Seed some default products for F&B (so tests and UI have items)
+        demo_products = [
+            {"name": "Air Mineral", "price": 4000, "category": "DRINK", "is_active": True},
+            {"name": "Es Teh Manis", "price": 5000, "category": "DRINK", "is_active": True},
+            {"name": "Mie Goreng", "price": 10000, "category": "FOOD", "is_active": True},
+        ]
+        for dp in demo_products:
+            existing_p = db.execute(select(Product).where(Product.name == dp["name"])) .scalar_one_or_none()
+            if not existing_p:
+                db.add(Product(name=dp["name"], price=dp["price"], stock=50, category=dp["category"], is_active=dp["is_active"]))
         db.commit()
     finally:
         db.close()

@@ -1,0 +1,12 @@
+# Local SQLite database
+billiard.db
+
+# Python
+__pycache__/
+*.pyc
+
+# Virtual environment (adjust if your venv folder is named differently)
+.venv/
+
+# IDE/editor files
+.vscode/

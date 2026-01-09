@@ -213,6 +213,7 @@
     <div class="drawer-section">
       <div class="drawer-item active" data-page="kasir">Kasir</div>
       <div class="drawer-item" data-page="settings">Pengaturan</div>
+      <div class="drawer-item" id="drawerAuditBtn">Audit Logs</div>
       <div class="drawer-item" data-page="report">Laporan Harian (coming soon)</div>
       <div class="drawer-item" data-page="shift">Shift/Setoran (coming soon)</div>
       <div class="drawer-item" data-page="owner">Owner Tools (coming soon)</div>
@@ -222,6 +223,20 @@
       Versi UI: Step 1 (Branding + Drawer)
     </div>
   </aside>
+
+  <!-- AUDIT LOGS MODAL -->
+  <div id="modalAudit" class="modal">
+    <div class="box">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><div class="title">Audit Logs</div><div style="display:flex;gap:8px"><button id="btnAuditExport" class="smallbtn">Export CSV</button><button id="btnAuditClose" class="drawer-close">✕</button></div></div>
+      <div class="muted" style="margin-top:6px;">Hanya untuk Owner. Tampilkan aksi pembayaran, close, dan lock order.</div>
+      <div style="margin-top:10px; max-height:60vh; overflow:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:13px;">
+          <thead><tr><th>ID</th><th>Actor</th><th>Action</th><th>Object</th><th>Note</th><th>When</th></tr></thead>
+          <tbody id="auditTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 
   <!-- SETTINGS PANEL (simple) -->
   <div id="panelSettings" class="panel" style="display:none;">
@@ -345,6 +360,23 @@
       div.dataset.tableNumber = t.table_number;
       const running = (t.running? 'running' : 'idle');
       div.innerHTML = `<div style="font-weight:900;font-size:18px;">Meja ${t.table_number}</div><div style="margin-top:8px;"><span class='badge ${running}'>${running.toUpperCase()}</span></div>`;
+      // Stop button for running sessions
+      if(t.running){
+        const stopBtn = document.createElement('button');
+        stopBtn.className = 'smallbtn stopbtn';
+        stopBtn.style.marginTop = '8px';
+        stopBtn.textContent = 'Stop';
+        stopBtn.onclick = async (e)=>{
+          e.stopPropagation();
+          if(!confirm('Stop session meja ' + t.table_number + ' ?')) return;
+          try{
+            await api('/stop-by-table/' + t.table_number, { method:'POST' });
+            toast('Stopped meja ' + t.table_number);
+            await loadTables();
+          }catch(err){ alert('Stop gagal: '+err.message); }
+        };
+        div.appendChild(stopBtn);
+      }
       if(ownerMode){
         const btn = document.createElement('button'); btn.className='smallbtn'; btn.style.marginTop='8px';
         btn.textContent = t.is_active? 'Disable' : 'Enable';
@@ -363,12 +395,16 @@
 
     async function loadTables(){
       try{
-        const list = await api('/tables/');
+        const list = await api('/tables/status');
         const grid = document.getElementById('grid'); grid.innerHTML='';
         // ensure 25 slots
         for(let i=1;i<=25;i++){
           let t = list.find(x=>x.table_number===i);
-          if(!t) t = {id:null, table_number:i, is_active:false, running:false};
+          if(!t) t = {id:null, table_number:i, is_active:false, is_running:false, table_type:null, session:null};
+          // normalize names for existing script
+          t.running = !!t.is_running;
+          t.table_type = t.table_type || null;
+          t.session = t.session || null;
           grid.appendChild(renderTile(t));
         }
         document.getElementById('msg').textContent = 'Loaded ' + list.length + ' tables.';
@@ -376,11 +412,20 @@
     }
 
     async function loadDetail(t){
-      const d = document.getElementById('detail'); d.innerHTML = `<div><b>Meja ${t.table_number}</b></div><div class='muted'>Tipe: ${t.table_type?.name || '-'}</div>`;
-      document.getElementById('btnStart').disabled = !t.is_active;
-      document.getElementById('btnClose').disabled = true;
-      document.getElementById('btnPay').disabled = true;
+      const d = document.getElementById('detail');
+      let html = `<div><b>Meja ${t.table_number}</b></div><div class='muted'>Tipe: ${t.table_type?.name || '-'}</div>`;
+      if(t.session){
+        const s = t.session;
+        html += `<div style="margin-top:8px;">Session: #${s.session_id} • Mulai: ${s.start_time} </div>`;
+        if(s.elapsed_minutes!=null){ html += `<div class='muted'>Elapsed: ${s.elapsed_minutes}m • Remaining: ${s.remaining_minutes!=null? s.remaining_minutes + 'm' : '-'} • Progress: ${s.progress_percent!=null? s.progress_percent + '%' : '-'}</div>`; }
+      }
+      d.innerHTML = html;
+      document.getElementById('btnStart').disabled = !t.is_active || (t.session!=null);
+      document.getElementById('btnClose').disabled = !(t.session && t.session.session_id);
+      document.getElementById('btnPay').disabled = !(t.session && t.session.session_id);
       document.getElementById('btnPrint').disabled = false;
+      // store currently selected full object
+      window.__selected_table_obj = t;
     }
 
     document.getElementById('btnRefresh').onclick = ()=>loadTables();
@@ -401,7 +446,26 @@
       }catch(err){ alert('Start failed: '+err.message); }
     };
 
-    document.getElementById('btnClose').onclick = async ()=>{ /* can call close endpoint; omitted for brevity */ };
+    document.getElementById('btnClose').onclick = async ()=>{
+      const t = window.__selected_table_obj;
+      if(!t || !t.session || !t.session.session_id){ alert('Tidak ada session untuk ditutup'); return; }
+      try{
+        const res = await api(`/sessions/${t.session.session_id}/close`, { method:'POST' });
+        alert('Close OK: ' + (res.grand_total||'--'));
+        await loadTables();
+      }catch(e){ alert('Close gagal: '+(e.message||e)); }
+    };
+
+    document.getElementById('btnPay').onclick = async ()=>{
+      const t = window.__selected_table_obj;
+      if(!t || !t.session || !t.session.session_id){ alert('Tidak ada session untuk dibayar'); return; }
+      try{
+        const payload = { method: 'cash' };
+        const res = await api(`/payments/pay/${t.session.session_id}`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+        alert('Payment OK: ' + (res.total_amount||'--'));
+        await loadTables();
+      }catch(e){ alert('Payment gagal: '+(e.message||e)); }
+    };
 
     // initial
     (async ()=>{ try{ document.getElementById('token').value = token || ''; await loadTables(); document.getElementById('ping').textContent='API: OK'; }catch(e){ document.getElementById('ping').textContent='API: down'; } })();
@@ -1418,6 +1482,36 @@ function addToDraft(it, delta) {
   else draftCart.set(it.id, { item: it, qty: nextQty });
   renderDraftCart();
 }
+
+// ============ Audit modal handlers ============
+document.getElementById('drawerAuditBtn')?.addEventListener('click', async ()=>{
+  if(!ownerMode){ alert('Enable Owner Mode to view audit logs'); return; }
+  try{
+    openModal('modalAudit');
+    const res = await api('/audit/logs?limit=200');
+    const body = document.getElementById('auditTableBody'); body.innerHTML='';
+    for(const r of res){
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td style="padding:6px;border-bottom:1px solid #1f2937">${r.id}</td><td style="padding:6px;border-bottom:1px solid #1f2937">${r.actor||'-'}</td><td style="padding:6px;border-bottom:1px solid #1f2937">${r.action}</td><td style="padding:6px;border-bottom:1px solid #1f2937">${r.object_type}:${r.object_id||''}</td><td style="padding:6px;border-bottom:1px solid #1f2937">${r.note||''}</td><td style="padding:6px;border-bottom:1px solid #1f2937">${r.created_at||''}</td>`;
+      body.appendChild(tr);
+    }
+  }catch(e){ alert('Gagal load audit: '+(e.message||e)); }
+});
+
+document.getElementById('btnAuditClose')?.addEventListener('click', ()=> closeModal('modalAudit'));
+document.getElementById('btnAuditExport')?.addEventListener('click', ()=>{
+  if(!ownerMode){ alert('Enable Owner Mode to export'); return; }
+  // download CSV
+  const url = '/audit/logs.csv?limit=5000';
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+});
+
+document.getElementById('btnAuditClose')?.addEventListener('click', ()=> closeModal('modalAudit'));
 
 function openFnbDraft() {
   if (!selected || !selected.is_running || !selected.session?.session_id) {
