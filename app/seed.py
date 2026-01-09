@@ -1,0 +1,39 @@
+from sqlalchemy import select
+from .database import SessionLocal
+from .models import TableType, BilliardTable, Promo
+
+
+def seed_initial_data():
+    db = SessionLocal()
+    try:
+        # table types
+        type_7 = db.execute(select(TableType).where(TableType.name == "7feet")).scalar_one_or_none()
+        if not type_7:
+            type_7 = TableType(name="7feet", price_per_hour=10000, is_active=True)
+            db.add(type_7)
+
+        type_9 = db.execute(select(TableType).where(TableType.name == "9feet")).scalar_one_or_none()
+        if not type_9:
+            type_9 = TableType(name="9feet", price_per_hour=15000, is_active=True)
+            db.add(type_9)
+
+        db.commit()
+        db.refresh(type_7)
+        db.refresh(type_9)
+
+        # promo default: 3+1
+        p = db.execute(select(Promo).where(Promo.name == "Main 3 Gratis 1")).scalar_one_or_none()
+        if not p:
+            db.add(Promo(name="Main 3 Gratis 1", buy_hours=3, free_hours=1, is_active=True))
+            db.commit()
+
+        # 10 meja default (1-6 = 9feet, 7-10 = 7feet)
+        for n in range(1, 11):
+            existing = db.execute(select(BilliardTable).where(BilliardTable.table_number == n)).scalar_one_or_none()
+            if not existing:
+                default_type_id = type_9.id if n <= 6 else type_7.id
+                db.add(BilliardTable(table_number=n, table_type_id=default_type_id, is_active=True))
+
+        db.commit()
+    finally:
+        db.close()

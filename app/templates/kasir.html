@@ -1,0 +1,1742 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>Kasir - Billing Billiard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    .detail-table { width: 100%; border-collapse: collapse; margin-top:8px; }
+    .detail-table th { text-align: left; font-weight:700; padding:4px 0; }
+    .detail-table td { padding:4px 0; border-bottom: 1px dashed rgba(255,255,255,0.03); }
+    .detail-title { margin-top:10px; font-weight:700; }
+    /* compact table for thermal/receipt */
+    @media print {
+      .detail-table th, .detail-table td { font-size: 11px; padding:3px 0; }
+      .detail-title { font-size: 12px; margin-top:6px; }
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body { margin:0; font-family: Arial, sans-serif; background:#0f172a; color:#e5e7eb; }
+    header { padding:12px 16px; background:#020617; border-bottom:1px solid #1f2937; display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+    header .left { font-weight:800; font-size:18px; }
+    header .right { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .pill { border:1px solid #334155; background:#0b1220; color:#e5e7eb; padding:8px 10px; border-radius:999px; font-size:12px; }
+    .pill input { background:transparent; border:none; outline:none; color:#e5e7eb; width:320px; max-width:60vw; }
+    .pill button { border:none; background:#111827; color:#e5e7eb; padding:6px 10px; border-radius:999px; cursor:pointer; font-weight:700; }
+
+    .wrap { display:grid; grid-template-columns: 1.1fr 0.9fr; gap:12px; padding:12px; padding-bottom:120px; }
+    @media (max-width: 900px){ .wrap { grid-template-columns: 1fr; } }
+
+    .card { background:#111827; border:1px solid #1f2937; border-radius:14px; padding:12px; }
+    .title { font-weight:800; margin-bottom:10px; }
+    .muted { color:#cbd5e1; font-size:12px; }
+    .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap:10px; }
+
+    .tile {
+      padding:14px; border-radius:12px; background:#1e293b;
+      border:2px solid #64748b; cursor:pointer; user-select:none; text-align:center;
+    }
+    .tile:hover { filter: brightness(1.07); }
+    .tile.nonaktif { opacity:0.45; cursor:not-allowed; }
+    .tile.selected { border-color:#fbbf24; }
+
+    .badge { display:inline-block; padding:4px 8px; border-radius:999px; font-size:12px; border:1px solid #334155; color:#cbd5e1; }
+    .badge.running { border-color:#22c55e; color:#bbf7d0; }
+    .badge.idle { border-color:#64748b; color:#cbd5e1; }
+
+    .row { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px dashed #243044; }
+    .row:last-child { border-bottom:none; }
+
+    .btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    button {
+      padding:10px 12px; border-radius:12px; border:1px solid #334155;
+      background:#0b1220; color:#e5e7eb; cursor:pointer; font-weight:800;
+    }
+    button:disabled { opacity:0.5; cursor:not-allowed; }
+    .btn-primary { border-color:#4dabf7; }
+    .btn-danger { border-color:#ff6b6b; }
+    .btn-ok { border-color:#22c55e; }
+    .btn-warn { border-color:#fbbf24; }
+
+    .footer {
+      position:fixed; left:0; right:0; bottom:0;
+      background:#020617; border-top:1px solid #1f2937; padding:10px;
+    }
+    .footer .bar { display:flex; gap:10px; flex-wrap:wrap; }
+    .footer .bar button { flex:1; min-width:160px; padding:14px; font-size:16px; }
+
+    /* Modal */
+    .modal { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; }
+    .box { width:min(620px, 92vw); background:#0b1220; border:1px solid #1f2937; border-radius:14px; padding:12px; }
+    label { font-size:12px; color:#cbd5e1; }
+    input, select {
+      width:100%; padding:10px; border-radius:12px;
+      border:1px solid #334155; background:#0b1220; color:#e5e7eb; margin-top:6px;
+    }
+    .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+
+    /* rapihin layout modal qty */
+    #modalQty .grid2 { grid-template-columns: 180px 1fr; }
+    #modalQty input { min-width: 0; }
+    /* rapihin payment modal grid biar tidak overflow */
+    #modalPay .grid2 { grid-template-columns: minmax(160px, 1fr) minmax(160px, 1fr); }
+    .log { white-space:pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; font-size:12px; background:#0b1220; border:1px solid #1f2937; border-radius:12px; padding:10px; max-height: 200px; overflow:auto; }
+
+    /* FNB */
+    .split { display:grid; grid-template-columns: 1fr; gap:10px; }
+    .fnb-search { display:flex; gap:8px; }
+    .fnb-search input { flex:1; }
+    .list { border:1px solid #1f2937; border-radius:12px; overflow:hidden; }
+    .item {
+      display:flex; justify-content:space-between; gap:10px;
+      padding:10px; border-bottom:1px solid #1f2937; background:#0b1220;
+      cursor:pointer;
+    }
+    .item:hover { filter:brightness(1.06); }
+    .item:last-child { border-bottom:none; }
+    .item .name { font-weight:800; }
+    .item .meta { font-size:12px; color:#cbd5e1; margin-top:4px; }
+    .smallbtn { padding:6px 10px; border-radius:10px; font-weight:800; }
+  
+    /* Drawer */
+    .drawer-overlay{
+      position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:50;
+    }
+    .drawer{
+      position:fixed; top:0; left:0; height:100vh; width:min(320px, 86vw);
+      background:#0b1220; border-right:1px solid #1f2937; z-index:60;
+      padding:12px; display:flex; flex-direction:column; gap:10px;
+      box-shadow: 10px 0 30px rgba(0,0,0,.35);
+    }
+    .drawer-head{ display:flex; align-items:center; justify-content:space-between; }
+    .drawer-close{
+      padding:8px 10px; border-radius:12px; border:1px solid #334155;
+      background:#111827; color:#e5e7eb; cursor:pointer; font-weight:900;
+    }
+    .drawer-brand{ display:flex; gap:10px; align-items:center; padding:10px; border:1px solid #1f2937; border-radius:14px; background:#111827; }
+    .drawer-logo{
+      width:44px; height:44px; border-radius:14px; display:flex; align-items:center; justify-content:center;
+      background:#1e293b; border:1px solid #334155; font-weight:900;
+    }
+    .drawer-section{ display:flex; flex-direction:column; gap:6px; }
+    .drawer-item{
+      padding:10px; border-radius:12px; border:1px solid #1f2937; background:#0b1220; cursor:pointer; font-weight:800;
+    }
+    .drawer-item:hover{ filter:brightness(1.06); }
+    .drawer-item.active{ border-color:#4dabf7; }
+    .drawer-footer{ margin-top:auto; padding:10px; border-top:1px solid #1f2937; }
+
+    /* Settings panel (right side) */
+    .panel{
+      position:fixed; top:0; left:0; height:100vh; width:min(520px, 92vw);
+      background:#0b1220; border-right:1px solid #1f2937; z-index:55;
+      padding:12px; overflow:auto; box-shadow: 10px 0 30px rgba(0,0,0,.35);
+    }
+    .panel-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+
+  
+    /* === UI POLISH (Step 1.1) === */
+    header{ padding:10px 12px; }
+    header .left{ font-size:17px; }
+    .pill{ padding:6px 8px; }
+    .pill input{ width:260px; }
+    .pill button{ padding:6px 10px; }
+    .footer{ padding:8px 10px; }
+    .footer .bar button{ padding:12px; font-size:15px; min-height:52px; }
+    .closed-card{
+      margin-top:10px;
+      border:1px solid #334155;
+      background: linear-gradient(180deg, rgba(251,191,36,.14), rgba(15,23,42,0));
+      border-radius:14px;
+      padding:10px 12px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .closed-card .left{
+      display:flex; flex-direction:column; gap:2px;
+    }
+    .closed-card .tag{
+      display:inline-block;
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid rgba(251,191,36,.55);
+      color:#fde68a;
+      font-size:12px;
+      font-weight:900;
+      width:max-content;
+    }
+    .closed-card .sid{
+      font-weight:900;
+      font-size:18px;
+    }
+
+  
+.hidden{display:none !important;}
+</style>
+</head>
+
+<body>
+  <header>
+    <div class="left" style="display:flex;align-items:center;gap:10px;"><button id="btnDrawer" title="Menu" style="padding:8px 10px;border-radius:12px;border:1px solid #334155;background:#0b1220;color:#e5e7eb;cursor:pointer;font-weight:900;">☰</button><span>UI KASIR — BILLING BILLIARD</span></div>
+    <div class="right">
+      <div class="pill">
+        <span>Token (Bearer)</span>
+        <input id="token" type="password" placeholder="tempel token di sini (wajib utk F&B)" />
+        <button id="btnSaveToken">SAVE</button>
+        <button id="btnClearToken">CLEAR</button>
+      </div>
+      <div class="pill" id="ping">API: checking…</div>
+    </div>
+  </header>
+
+  <!-- DRAWER -->
+  <div id="drawerOverlay" class="drawer-overlay" style="display:none;"></div>
+  <aside id="drawer" class="drawer" style="display:none;">
+    <div class="drawer-head">
+      <div style="font-weight:900; font-size:14px;">MENU</div>
+      <button id="btnDrawerClose" class="drawer-close" title="Tutup">✕</button>
+    </div>
+
+    <div class="drawer-brand">
+      <div class="drawer-logo">PP</div>
+      <div>
+        <div style="font-weight:900;">Billing Billiard</div>
+        <div class="muted" style="margin-top:2px;">Powered by PUTRA PRADIPTA</div>
+      </div>
+    </div>
+
+    <div class="drawer-section">
+      <div class="drawer-item active" data-page="kasir">Kasir</div>
+      <div class="drawer-item" data-page="settings">Pengaturan</div>
+      <div class="drawer-item" data-page="report">Laporan Harian (coming soon)</div>
+      <div class="drawer-item" data-page="shift">Shift/Setoran (coming soon)</div>
+      <div class="drawer-item" data-page="owner">Owner Tools (coming soon)</div>
+    </div>
+
+    <div class="drawer-footer muted">
+      Versi UI: Step 1 (Branding + Drawer)
+    </div>
+  </aside>
+
+  <!-- SETTINGS PANEL (simple) -->
+  <div id="panelSettings" class="panel" style="display:none;">
+    <div class="panel-head">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button id="btnSettingsBack" class="drawer-close" title="Kembali" style="width:34px;height:34px;border-radius:12px;">←</button>
+        <div class="title" style="margin:0;">Pengaturan</div>
+      </div>
+      <button id="btnSettingsClose" class="drawer-close" title="Tutup">✕</button>
+    </div>
+    <div class="muted" style="margin-top:6px;">
+      (Step berikutnya: branding outlet, logo customer, pengaturan printer, dll)
+    </div>
+
+    <div class="card" style="margin-top:10px;">
+      <div class="title" style="font-size:13px;">Branding</div>
+      <div class="muted">Saat ini: <b>Powered by PUTRA PRADIPTA</b></div>
+      <div class="muted" style="margin-top:6px;">Custom nama/logo customer akan ditambahkan di Step 2.</div>
+    </div>
+
+    <div class="card" style="margin-top:10px;">
+      <div class="title" style="font-size:13px;">Printer</div>
+      <div class="muted">Status: mengikuti konfigurasi backend / OS.</div>
+      <div class="muted" style="margin-top:6px;">Troubleshooting printer ada di dokumen maintenance.</div>
+    </div>
+  </div>
+
+
+  <div class="wrap">
+    <!-- LEFT: DAFTAR MEJA -->
+    <div class="card">
+      <div class="title">Daftar Meja</div>
+      <div id="msg" class="muted shimmer">Memuat…</div>
+      <div id="grid" class="grid" style="margin-top:10px;"></div>
+    </div>
+
+    <!-- RIGHT: DETAIL + FNB -->
+    <div class="card">
+      <div class="title">Detail Meja</div>
+      <div id="detail" class="muted">Pilih meja dulu.</div>
+
+      <div class="btns">
+        <button id="btnStart" class="btn-primary" disabled>START</button>
+        <button id="btnClose" class="btn-danger" disabled>CLOSE BILL</button>
+        <button id="btnPay" class="btn-ok" disabled>PAY</button>
+        <button id="btnPrint" class="btn-warn" disabled>PRINT</button>
+      </div>
+
+      <div style="margin-top:12px;">
+        <div class="title" style="font-size:14px;">F&B</div>
+        <div class="muted" id="fnbHint">Tempel token → SAVE → pilih meja RUNNING → load menu.</div>
+
+        <div class="split" style="margin-top:10px;">
+<div class="grid2">
+            <div class="card" style="padding:10px;">
+  <div class="title" style="font-size:13px;">Pesan F&B</div>
+  <div class="muted" style="margin-bottom:8px;">Klik tombol untuk pilih menu & buat draft order (baru masuk billing setelah Konfirmasi).</div>
+  <div class="btns" style="margin:0;">
+    <button id="btnOrderFnb" class="btn-ok" disabled>Pesan F&B</button>
+    <button id="btnFnbReload" class="btn-primary">Reload Menu</button>
+  </div>
+  <div class="muted" id="fnbHint" style="margin-top:8px;">Tempel token → SAVE → pilih meja RUNNING → klik “Pesan F&B”.</div>
+</div>
+
+            <div class="card" style="padding:10px;">
+              <div class="title" style="font-size:13px;">Cart (Order Open)</div>
+              <div class="muted" id="cartMeta">Belum ada.</div>
+              <div id="fnbCart" class="list" style="max-height:220px; overflow:auto; margin-top:8px;"></div>
+
+              <div class="row" style="margin-top:8px;">
+                <div>Total F&B</div>
+                <div id="cartTotal" style="font-weight:900;">Rp 0</div>
+              </div>
+
+              <div class="btns" style="margin-top:8px;">
+                <button id="btnCartRefresh" class="btn-primary" disabled>Refresh Cart</button>
+                <button id="btnCartClearInfo" class="btn-warn">Reset UI Cart</button>
+              </div>
+              <div class="muted" style="margin-top:8px;">
+                * Stock akan otomatis berkurang saat add item (backend kamu sudah begitu).
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <div class="title" style="font-size:14px;">Log</div>
+        <div id="log" class="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="bar">
+      <button id="btnRefresh" class="btn-primary">Refresh</button>
+      <button id="btnAuto" class="btn-ok">Auto Refresh: ON</button>
+    </div>
+    <div class="muted" style="margin-top:8px; text-align:right;">Powered by <b>PUTRA PRADIPTA</b></div>
+  </div>
+
+  <!-- MODAL START -->
+  <div id="modalStart" class="modal">
+    <div class="box">
+      <div class="title">Start Session</div>
+      <div id="startInfo" class="muted"></div>
+
+      <label>Mode</label>
+      <select id="startMode">
+        <option value="open">Open (per menit)</option>
+        <option value="hours">Paket Jam</option>
+      </select>
+
+      <div id="hoursWrap" style="margin-top:10px; display:none;">
+        <label>Input Hours</label>
+        <input id="inputHours" type="number" min="1" value="1" />
+        <div class="muted" style="margin-top:6px;">
+          (Promo & Member UI belum dipasang di step ini — backend sudah siap.)
+        </div>
+      </div>
+
+      <div class="btns" style="justify-content:flex-end; margin-top:10px;">
+        <button id="btnStartCancel">Batal</button>
+        <button id="btnStartConfirm" class="btn-ok">Mulai</button>
+      </div>
+      <div id="startMsg" class="muted" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+
+<!-- MODAL FNB DRAFT -->
+<div id="modalFnbDraft" class="modal">
+  <div class="box">
+    <div class="title">Pesan F&B</div>
+    <div class="muted" id="fnbDraftInfo">Pilih item → masuk cart draft → Konfirmasi untuk kirim ke billing.</div>
+
+    <div class="fnb-search" style="margin-top:10px;">
+      <input id="fnbDraftQuery" placeholder="Cari menu (nama/kategori)..." />
+      <button id="btnFnbDraftReload" class="btn-primary">Reload</button>
+    </div>
+
+    <div class="grid2" style="margin-top:10px;">
+      <div class="card" style="padding:10px;">
+        <div class="title" style="font-size:13px;">Menu</div>
+        <div class="muted" style="margin-bottom:8px;">Klik item untuk tambah qty</div>
+        <div id="fnbDraftMenu" class="list" style="max-height:300px; overflow:auto;"></div>
+      </div>
+
+      <div class="card" style="padding:10px;">
+        <div class="title" style="font-size:13px;">Cart Draft</div>
+        <div class="muted" id="fnbDraftMeta">Belum ada.</div>
+        <div id="fnbDraftCart" class="list" style="max-height:240px; overflow:auto; margin-top:8px;"></div>
+
+        <div class="row" style="margin-top:8px;">
+          <div>Total Draft</div>
+          <div id="fnbDraftTotal" style="font-weight:900;">Rp 0</div>
+        </div>
+
+        <div class="btns" style="justify-content:flex-end; margin-top:10px;">
+          <button id="btnFnbDraftCancel">Batal</button>
+          <button id="btnFnbDraftConfirm" class="btn-ok">Konfirmasi</button>
+        </div>
+        <div id="fnbDraftMsg" class="muted" style="margin-top:8px;"></div>
+        <div class="muted" style="margin-top:8px;">
+          * Setelah Konfirmasi, item masuk billing (stok berkurang) dan tidak bisa dibatalkan dari popup.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+  <!-- MODAL QTY -->
+  <div id="modalQty" class="modal">
+    <div class="box">
+      <div class="title">Tambah F&B</div>
+      <div id="qtyInfo" class="muted"></div>
+
+      <div class="grid2" style="margin-top:10px;">
+        <div>
+          <label>Qty</label>
+          <input id="qty" type="number" min="1" value="1" />
+        </div>
+        <div>
+          <label>Subtotal</label>
+          <input id="qtySubtotal" type="text" readonly />
+        </div>
+      </div>
+
+      <div class="btns" style="justify-content:flex-end; margin-top:10px;">
+        <button id="btnQtyCancel">Batal</button>
+        <button id="btnQtyConfirm" class="btn-ok">Tambah</button>
+      </div>
+      <div id="qtyMsg" class="muted" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL PAYMENT -->
+  <div id="modalPay" class="modal">
+    <div class="box">
+      <div class="title">Payment</div>
+      <div id="payInfo" class="muted"></div>
+
+      <label>Metode</label>
+      <select id="method">
+        <option value="cash">Cash</option>
+        <option value="transfer">Transfer</option>
+        <option value="qris">QRIS</option>
+      </select>
+
+      <div class="grid2" style="margin-top:10px;">
+        <div>
+          <label>Total</label>
+          <input id="total" type="number" readonly />
+        </div>
+        <div id="payCashOnly1">
+          <label>Bayar</label>
+          <input id="paid" type="number" placeholder="Nominal bayar" />
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div id="payCashOnly2">
+          <label>Kembalian</label>
+          <input id="change" type="number" readonly />
+        </div>
+        <div>
+          <label>Catatan (opsional)</label>
+          <input id="note" type="text" placeholder="Misal: BCA / QRIS" />
+        </div>
+      </div>
+
+      <div class="btns" style="justify-content:flex-end; margin-top:10px;">
+        <button id="btnPayCancel">Batal</button>
+        <button id="btnPayConfirm" class="btn-ok">Konfirmasi</button>
+      </div>
+      <div id="payMsg" class="muted" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+
+  <!-- MODAL CLOSED SUMMARY -->
+  <div id="modalClosed" class="modal">
+    <div class="box" style="width:min(720px, 94vw);">
+      <div class="title">Bill Ditutup</div>
+      <div id="closedInfo" class="muted" style="margin-bottom:8px;"></div>
+
+      <div id="closedRows"></div>
+      <div id="closedDetails"></div>
+
+      <div class="btns" style="justify-content:flex-end; margin-top:10px;">
+        <button id="btnClosedClose">Close</button>
+        <button id="btnClosedPrint" class="btn-warn" style="display:none">Cetak</button>
+        <button id="btnClosedPay" class="btn-ok">Pay</button>
+      </div>
+      <div class="muted" style="margin-top:8px;">
+        Setelah klik <b>Pay</b>, akan muncul popup input pembayaran (Cash/QRIS/Transfer).
+      </div>
+    </div>
+  </div>
+
+
+  <!-- MODAL RECEIPT / INVOICE -->
+  <div id="modalReceipt" class="modal">
+    <div class="box" style="width:min(920px, 96vw);">
+      <div class="title">Struk / Invoice</div>
+      <div class="muted" id="receiptInfo" style="margin-bottom:8px;"></div>
+
+      <div style="border:1px solid #1f2937; border-radius:12px; overflow:hidden; background:#0b1220;">
+        <iframe id="receiptFrame" src="about:blank" style="width:100%; height:70vh; border:0; background:#fff;"></iframe>
+      </div>
+
+      <div class="btns" style="justify-content:flex-end; margin-top:10px;">
+        <button id="btnReceiptClose">Close</button>
+        <button id="btnReceiptPrint" class="btn-warn">Print</button>
+      </div>
+      <div class="muted" style="margin-top:8px;">
+        Tips: kalau printer belum keluar, cek koneksi printer / driver lalu klik Print lagi.
+      </div>
+    </div>
+  </div>
+
+
+  <script>
+    // ========= ENDPOINTS (sesuai project kamu) =========
+    const API = {
+      PING: "/",
+      TABLES_STATUS: "/tables/status",
+      SESSION_START: "/sessions/start",
+      SESSION_START_HOURS: "/sessions/start-hours",
+      SESSION_CLOSE: (sessionId) => `/sessions/${sessionId}/close`,
+      PAYMENT: (sessionId) => `/payments/pay/${sessionId}`,
+      INVOICE: (sessionId, format) => `/invoice/${sessionId}` + (format ? `?format=${format}` : ""),
+
+      // F&B
+      FNB_ITEMS: "/fnb/items",
+      FNB_GET_OR_CREATE_ORDER: "/fnb/orders",
+      FNB_OPEN_ORDER_BY_BILLING: (billingId) => `/fnb/orders/by-billing/${billingId}`,
+      FNB_ORDER_ITEMS: (orderId) => `/fnb/orders/${orderId}/items`,
+      FNB_ADD_ITEM: (orderId) => `/fnb/orders/${orderId}/items`,
+      FNB_REMOVE_ITEM: (orderId, orderItemId) => `/fnb/orders/${orderId}/items/${orderItemId}`,
+    };
+
+    // ========= STATE =========
+    let tablesStatus = [];
+    let selected = null;
+    let autoRefresh = true;
+    let autoTimer = null;
+    let lastClosed = null;
+    function persistLastClosed(obj){
+      lastClosed = obj;
+      try { sessionStorage.setItem('lastClosed', JSON.stringify(obj)); } catch(e) {}
+    }
+    function loadLastClosed(){
+      if (lastClosed) return lastClosed;
+      try { const raw = sessionStorage.getItem('lastClosed'); if(raw) lastClosed = JSON.parse(raw); } catch(e) {}
+      return lastClosed;
+    }
+    function clearLastClosed(){
+      lastClosed = null;
+      try { sessionStorage.removeItem('lastClosed'); } catch(e) {}
+    }
+
+    // small non-blocking toast for quick feedback (mobile-friendly)
+    function toast(msg, ms = 1800) {
+      try {
+        const t = document.createElement('div');
+        t.className = 'ai-toast';
+        t.textContent = msg;
+        Object.assign(t.style, {
+          position: 'fixed',
+          bottom: '18px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          background: '#111827',
+          color: '#fff',
+          padding: '8px 14px',
+          borderRadius: '8px',
+          boxShadow: '0 6px 18px rgba(2,6,23,0.5)',
+          zIndex: 99999,
+          fontSize: '13px',
+          opacity: '0',
+          transition: 'opacity 160ms ease-in-out'
+        });
+        document.body.appendChild(t);
+        requestAnimationFrame(() => { t.style.opacity = '1'; });
+        setTimeout(() => { t.style.opacity = '0'; setTimeout(()=>t.remove(), 200); }, ms);
+      } catch (e) { console.log('TOAST ERR', e); }
+    }
+
+
+    // F&B state
+    let fnbItems = [];
+    let currentOrderId = null;
+    let currentBillingId = null;
+    let currentMenuPick = null;
+
+    // ========= HELPERS =========
+    const el = (id) => document.getElementById(id);
+
+    function toggleDrawer(open) {
+      const d = el("drawer");
+      const o = el("drawerOverlay");
+      if (!d || !o) return;
+      const isOpen = d.style.display === "flex";
+      const shouldOpen = (open === undefined) ? !isOpen : open;
+      d.style.display = shouldOpen ? "flex" : "none";
+      o.style.display = shouldOpen ? "block" : "none";
+    }
+
+    function openPanel(id) {
+      const p = el(id);
+      if (!p) return;
+      p.style.display = "block";
+      // panel settings dianggap "laci kedua"
+      if (id === 'panelSettings') {
+        const d = el('drawer');
+        if (d) d.classList.add('hidden');
+      }
+    }
+    function closePanel(id) {
+      const p = el(id);
+      if (!p) return;
+      p.style.display = "none";
+      if (id === 'panelSettings') {
+        const d = el('drawer');
+        if (d) d.classList.remove('hidden');
+      }
+    }
+
+    function setActiveDrawer(page) {
+      document.querySelectorAll(".drawer-item").forEach(n => n.classList.remove("active"));
+      const t = document.querySelector(`.drawer-item[data-page="${page}"]`);
+      if (t) t.classList.add("active");
+    }
+    let logBox = null;
+
+    // safe DOM setters (hindari error "Cannot set properties of null")
+    function setText(id, text) {
+      const n = el(id);
+      if (n) n.textContent = text;
+    }
+    function setHTML(id, html) {
+      const n = el(id);
+      if (n) n.innerHTML = html;
+    }
+    function setValue(id, val) {
+      const n = el(id);
+      if (n) n.value = val;
+    }
+
+    function log(msg) {
+      const t = new Date().toLocaleTimeString();
+      if (!logBox) {
+        console.log(`[${t}] ${msg}`);
+        return;
+      }
+      logBox.textContent = `[${t}] ${msg}\n` + logBox.textContent;
+    }
+
+    function getToken() {
+      const raw = (localStorage.getItem("BB_TOKEN") || "").trim();
+      if (!raw) return "";
+      return raw.toLowerCase().startsWith("bearer ") ? raw : `Bearer ${raw}`;
+    }
+
+    function setToken(val) {
+      localStorage.setItem("BB_TOKEN", (val || "").trim());
+      setValue("token", (val || "").trim());
+      applyTokenUI();
+    }
+
+    function applyTokenUI(){
+      const inp = el("token");
+      const btnSave = el("btnSaveToken");
+      const btnClear = el("btnClearToken");
+      const raw = (localStorage.getItem("BB_TOKEN") || "").trim();
+      if (!inp || !btnSave || !btnClear) return;
+      if (raw) {
+        inp.disabled = true;
+        inp.value = raw;
+        btnSave.textContent = "SAVED";
+        btnSave.disabled = true;
+        btnClear.disabled = false;
+      } else {
+        inp.disabled = false;
+        inp.value = "";
+        btnSave.textContent = "SAVE";
+        btnSave.disabled = false;
+        btnClear.disabled = false;
+      }
+    }
+
+    async function apiFetch(url, options = {}) {
+      const headers = options.headers || {};
+      const token = getToken();
+      if (token) headers["Authorization"] = token;
+      headers["Content-Type"] = "application/json";
+      return fetch(url, { ...options, headers });
+    }
+
+    function rupiah(n) {
+      n = Number(n || 0);
+      return "Rp " + n.toLocaleString("id-ID");
+    }
+
+    function calcTimerLabel(s) {
+      if (!s || !s.session) return "";
+      const e = s.session.elapsed_minutes;
+      const r = s.session.remaining_minutes;
+      if (r === null || r === undefined) return `⏱ ${e} m`;
+      return `⏱ ${e} m | sisa ${r} m`;
+    }
+
+    function openModal(id) { const n = el(id); if (n) n.style.display = "flex"; }
+    function closeModal(id) { const n = el(id); if (n) n.style.display = "none"; }
+
+    // ========= RECEIPT POPUP (AUTO AFTER PAY) =========
+    function openReceiptModal(sessionId, format = 'receipt') {
+      setText("receiptInfo", `Session #${sessionId}`);
+      const frame = el("receiptFrame");
+      if (frame) frame.src = API.INVOICE(sessionId, format);
+      openModal("modalReceipt");
+    }
+
+    function closeReceiptModal() {
+      const frame = el("receiptFrame");
+      if (frame) frame.src = "about:blank";
+      closeModal("modalReceipt");
+    }
+
+
+    // ========= CLOSED SUMMARY (AFTER STOP) =========
+    async function openClosedModal() {
+      if (!lastClosed) return;
+      const sid = lastClosed.session_id;
+      setText("closedInfo", `Session #${sid} — siap dibayar`);
+
+      const rows = [];
+      if (lastClosed.table_total != null) rows.push(["Total Meja", rupiah(lastClosed.table_total)]);
+      if (lastClosed.fnb_total != null) rows.push(["Total F&B", rupiah(lastClosed.fnb_total)]);
+      if (lastClosed.discount_amount != null && Number(lastClosed.discount_amount) > 0) rows.push(["Diskon", rupiah(lastClosed.discount_amount)]);
+      rows.push(["Grand Total", `<b>${rupiah(lastClosed.grand_total || 0)}</b>`]);
+
+      const box = el("closedRows");
+      if (box) {
+          box.innerHTML = rows.map(r => `<div class="row"><div>${r[0]}</div><div>${r[1]}</div></div>`).join("");
+        }
+
+        // show item details if available
+        const detailsBox = el("closedDetails");
+        if (detailsBox) detailsBox.innerHTML = "";
+        // accumulator for section totals (used to render grand total)
+        let detailGrand = 0;
+        // fetch FNB items if fnb_order_id present
+        try {
+          const lc = lastClosed || loadLastClosed();
+          if (lc && lc.fnb_order_id) {
+            const res = await apiFetch(API.FNB_ORDER_ITEMS(lc.fnb_order_id));
+            const items = await res.json().catch(() => ([]));
+            if (res.ok && Array.isArray(items) && items.length) {
+              const rows = items.map(it => `<tr><td>${it.nama || it.product_name || it.fnb_item_id}</td><td style="text-align:right">${it.qty}</td><td style="text-align:right">${rupiah(it.harga || it.price)}</td><td style="text-align:right">${rupiah(it.subtotal)}</td></tr>`).join('');
+              const totalFnb = items.reduce((s, it) => s + Number(it.subtotal || ((it.qty||0) * (it.harga||it.price||0)) || 0), 0);
+              const html = `<div class="detail-title">Detail F&B (Menu)</div><table class="detail-table"><thead><tr><th>Nama</th><th style="text-align:right">Qty</th><th style="text-align:right">Harga</th><th style="text-align:right">Subtotal</th></tr></thead><tbody>${rows}</tbody></table><div class="row" style="margin-top:8px;"><div><strong>Total F&B</strong></div><div style="text-align:right"><strong>${rupiah(totalFnb)}</strong></div></div>`;
+              if (detailsBox) detailsBox.innerHTML += html;
+              detailGrand += Number(totalFnb || 0);
+            }
+          }
+
+          // if legacy orders ids or session id present, fetch legacy items
+          if (lc && (lc.orders_ids && lc.orders_ids.length) ) {
+            // we have orders ids, but we expose only orders/{session_id}/items endpoint
+            const res2 = await apiFetch(`/orders/${lc.session_id}/items`);
+            const items2 = await res2.json().catch(() => ([]));
+            if (res2.ok && Array.isArray(items2) && items2.length) {
+              const rows2 = items2.map(it => `<tr><td>${it.product_name || it.nama || it.product_id}</td><td style="text-align:right">${it.qty}</td><td style="text-align:right">${rupiah(it.price || it.harga)}</td><td style="text-align:right">${rupiah(it.subtotal)}</td></tr>`).join('');
+              const totalOrders = items2.reduce((s, it) => s + Number(it.subtotal || ((it.qty||0) * (it.price||it.harga||0)) || 0), 0);
+              const html2 = `<div class="detail-title">Detail F&B (Orders)</div><table class="detail-table"><thead><tr><th>Nama</th><th style="text-align:right">Qty</th><th style="text-align:right">Harga</th><th style="text-align:right">Subtotal</th></tr></thead><tbody>${rows2}</tbody></table><div class="row" style="margin-top:8px;"><div><strong>Total Orders</strong></div><div style="text-align:right"><strong>${rupiah(totalOrders)}</strong></div></div>`;
+              if (detailsBox) detailsBox.innerHTML += html2;
+              detailGrand += Number(totalOrders || 0);
+            }
+          }
+        } catch (e) {
+          log('ERROR load closed details: ' + e.message);
+      }
+      // show fallback message when there are no details
+      try {
+        const db = el('closedDetails');
+        if (db && (!db.innerHTML || db.innerHTML.trim() === '')) {
+          db.innerHTML = `<div class="muted">Tidak ada item F&B untuk sesi ini.</div>`;
+        }
+      } catch (_) {}
+      // append grand total for details if any section had items
+      try {
+        if (detailsBox && detailGrand && Number(detailGrand) > 0) {
+          detailsBox.innerHTML += `<div class="row" style="margin-top:12px; border-top:1px solid #ddd; padding-top:8px;"><div><strong>Grand Total</strong></div><div style="text-align:right"><strong>${rupiah(detailGrand)}</strong></div></div>`;
+        }
+      } catch (_) {}
+      openModal("modalClosed");
+    }
+
+
+    // ✅ penting: refresh object selected agar tidak nyangkut object lama setelah loadStatus()
+    function refreshSelectedFromStatus() {
+      if (!selected) return;
+      const fresh = tablesStatus.find(x => x.table_number === selected.table_number);
+      if (fresh) selected = fresh;
+    }
+
+    // ========= RENDER TABLES =========
+    function renderGrid() {
+      const grid = el("grid");
+      grid.innerHTML = "";
+
+      for (const t of tablesStatus) {
+        const div = document.createElement("div");
+        div.className = "tile";
+        if (!t.is_active) div.classList.add("nonaktif");
+        if (selected && selected.table_number === t.table_number) div.classList.add("selected");
+
+        const badgeClass = t.is_running ? "badge running" : "badge idle";
+        const badgeText  = t.is_running ? "RUNNING" : "IDLE";
+
+        div.innerHTML = `
+          <div style="font-weight:900; font-size:18px;">MEJA ${t.table_number}</div>
+          <div class="${badgeClass}" style="margin-top:8px;">${badgeText}</div>
+          <div class="muted" style="margin-top:8px;">
+            ${t.table_type?.name || "-"}<br/>
+            ${t.is_running ? calcTimerLabel(t) : "—"}
+          </div>
+        `;
+
+        div.onclick = () => {
+          if (!t.is_active) return;
+          selected = t;
+
+          // saat pindah meja: reset lastClosed agar tombol PAY/PRINT tidak ikut meja lain
+          // tapi kalau masih meja yg sama (mis. auto-refresh), jangan di-reset
+          const lc = loadLastClosed();
+          if (!(lc && lc.table_number === t.table_number)) {
+            clearLastClosed();
+          }
+
+          // reset konteks order agar tidak "nempel" dari meja sebelumnya
+          currentOrderId = null;
+          currentBillingId = null;
+
+          renderAll();
+
+          // kalau running, siapkan billing id untuk fnb
+          if (selected.is_running && selected.session?.session_id) {
+            currentBillingId = selected.session.session_id;
+            ensureOrderAndLoadCart();
+          } else {
+            // ✅ jika meja idle, bersihkan cart UI (biar tidak muncul cart dari meja lain)
+            renderCart([], 0);
+          }
+        };
+
+        grid.appendChild(div);
+      }
+    }
+
+    function renderDetail() {
+      const d = el("detail");
+      if (!d) return;
+      const btnStart = el("btnStart");
+      const btnClose = el("btnClose");
+      const btnPay = el("btnPay");
+      const btnPrint = el("btnPrint");
+
+      if (!selected) {
+        d.textContent = "Pilih meja dulu.";
+        btnStart.disabled = true;
+        btnClose.disabled = true;
+        btnPay.disabled = true;
+        btnPrint.disabled = true;
+        const bcr = el("btnCartRefresh"); if (bcr) bcr.disabled = true;
+        setText("cartMeta", "Belum ada.");
+        setText("cartTotal", "Rp 0");
+        setHTML("fnbMenu", "");
+        setHTML("fnbCart", "");
+        return;
+      }
+
+      const running = !!selected.is_running;
+      const liveSessionId = selected.session?.session_id || null;
+      const closedSessionId = (lastClosed && lastClosed.table_number === selected.table_number) ? lastClosed.session_id : null;
+      const sessionIdForActions = liveSessionId || closedSessionId;
+      const sessionId = liveSessionId;
+
+            d.innerHTML = `
+        <div class="row"><div>Meja</div><div><b>${selected.table_number}</b></div></div>
+        <div class="row"><div>Tipe</div><div>${selected.table_type?.name || "-"}</div></div>
+        <div class="row"><div>Status</div><div>${running ? "<span class='badge running'>RUNNING</span>" : "<span class='badge idle'>IDLE</span>"}</div></div>
+        ${running ? `
+          <div class="row"><div>Session ID</div><div>#${liveSessionId}</div></div>
+          <div class="row"><div>Timer</div><div>${calcTimerLabel(selected)}</div></div>
+        ` : (closedSessionId ? `
+          <div class="closed-card">
+            <div class="left">
+              <span class="tag">CLOSED SESSION</span>
+              <div class="sid">#${closedSessionId}</div>
+              <div class="muted">Siap dibayar / print</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="muted" style="font-size:12px;">Grand Total</div>
+              <div style="font-weight:900; font-size:16px;">${rupiah(lastClosed?.grand_total || 0)}</div>
+            </div>
+          </div>
+        ` : "")}
+      `;
+
+      // ✅ kalau meja idle, bersihkan UI cart supaya tidak nyangkut dari meja sebelumnya
+      if (!running || !sessionId) {
+        currentOrderId = null;
+        currentBillingId = null;
+        renderCart([], 0);
+      }
+
+      btnStart.disabled = running;
+      btnClose.disabled = !running;
+      btnPay.disabled = !(lastClosed && lastClosed.table_number === selected.table_number && !lastClosed.is_paid);
+      btnPrint.disabled = !(lastClosed && lastClosed.table_number === selected.table_number);
+      const btnClosedPrint = el("btnClosedPrint");
+      if (btnClosedPrint) {
+        const showPrint = !!(lastClosed && lastClosed.table_number === selected.table_number && lastClosed.is_paid);
+        btnClosedPrint.style.display = showPrint ? '' : 'none';
+        btnClosedPrint.disabled = !showPrint;
+      }
+
+      el("btnCartRefresh").disabled = !(running && sessionId);
+      const bo = el("btnOrderFnb");
+      if (bo) bo.disabled = !(running && sessionId && getToken());
+    }
+
+    function renderAll() {
+      renderGrid();
+      renderDetail();
+      // renderMenu(); // menu dipindah ke popup draft
+    }
+
+    // ========= LOAD STATUS =========
+    async function loadStatus() {
+      setText("msg", "Memuat…");
+      try {
+        const res = await fetch(API.TABLES_STATUS);
+        if (!res.ok) throw new Error(`Status ${res.status}`);
+        tablesStatus = await res.json();
+
+        // ✅ penting: object selected harus di-refresh dari data terbaru
+        refreshSelectedFromStatus();
+
+        setText("msg", `Total meja: ${tablesStatus.length}`);
+        renderAll();
+      } catch (e) {
+        setText("msg", "Gagal load meja. Cek server.");
+        log("ERROR loadStatus: " + e.message);
+      }
+    }
+
+    async function ping() {
+      try {
+        const res = await fetch(API.PING);
+        setText("ping", res.ok ? "API: OK" : `API: ${res.status}`);
+      } catch {
+        setText("ping", "API: OFF");
+      }
+    }
+
+    // ========= START =========
+    el("btnStart").onclick = () => {
+      if (!selected) return;
+      el("startMsg").textContent = "";
+      el("startInfo").textContent = `Meja ${selected.table_number} (${selected.table_type?.name || "-"})`;
+      el("startMode").value = "open";
+      el("hoursWrap").style.display = "none";
+      openModal("modalStart");
+    };
+
+    el("startMode").onchange = () => {
+      const v = el("startMode").value;
+      el("hoursWrap").style.display = (v === "hours") ? "block" : "none";
+    };
+
+    el("btnStartCancel").onclick = () => closeModal("modalStart");
+
+
+    // start_key_handlers
+    el("startMode").onkeydown = (ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        el("btnStartCancel")?.click();
+      } else if (ev.key === "Enter") {
+        ev.preventDefault();
+        el("btnStartConfirm")?.click();
+      }
+    };
+    el("inputHours").onkeydown = (ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        el("btnStartCancel")?.click();
+      } else if (ev.key === "Enter") {
+        ev.preventDefault();
+        el("btnStartConfirm")?.click();
+      }
+    };
+
+    el("btnStartConfirm").onclick = async () => {
+      if (!selected) return;
+      const mode = el("startMode").value;
+
+      try {
+        el("startMsg").textContent = "Memproses…";
+
+        if (mode === "open") {
+          const res = await apiFetch(API.SESSION_START, {
+            method: "POST",
+            body: JSON.stringify({ table_number: selected.table_number })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          log(`START open meja ${selected.table_number} => session #${data.id}`);
+        } else {
+          const hours = Number(el("inputHours").value || 1);
+          const res = await apiFetch(API.SESSION_START_HOURS, {
+            method: "POST",
+            body: JSON.stringify({ table_number: selected.table_number, input_hours: hours })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          log(`START hours (${hours}h) meja ${selected.table_number} => session #${data.id}`);
+        }
+
+        closeModal("modalStart");
+        lastClosed = null;
+        currentOrderId = null;
+        currentBillingId = null;
+        await loadStatus();
+
+        // pilih meja lagi (biar state fresh)
+        refreshSelectedFromStatus();
+        if (selected && selected.is_running && selected.session?.session_id) {
+          currentBillingId = selected.session.session_id;
+          await ensureOrderAndLoadCart();
+        }
+        renderAll();
+      } catch (e) {
+        el("startMsg").textContent = "Gagal: " + e.message;
+        log("ERROR start: " + e.message);
+      }
+    };
+
+    // ========= CLOSE BILL =========
+    el("btnClose").onclick = async () => {
+      if (!selected || !selected.is_running) return;
+      // prefer the currently selected session id; fall back to persisted lastClosed
+      const sessionId = (selected && selected.session && selected.session.session_id) || (loadLastClosed()?.session_id);
+      if (!sessionId) return;
+
+      try {
+        log(`CLOSE bill session #${sessionId}…`);
+        const res = await apiFetch(API.SESSION_CLOSE(sessionId), { method: "POST" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+        persistLastClosed({
+          table_number: selected.table_number,
+          session_id: data.session_id || sessionId,
+          is_paid: false,
+          table_total: data.table_total,
+          discount_amount: data.discount_amount,
+          fnb_total: data.fnb_total,
+          grand_total: data.grand_total
+        });
+
+        log(`CLOSE OK: grand_total=${data.grand_total}`);
+        await loadStatus();
+        // ✅ auto popup ringkasan bill setelah stop/close
+        openClosedModal();
+
+        // ✅ refresh selected dari status terbaru agar tombol START kembali muncul saat session sudah berhenti
+        refreshSelectedFromStatus();
+        renderAll();
+      } catch (e) {
+        log("ERROR close: " + e.message);
+        alert("Close gagal: " + e.message);
+      }
+    };
+
+    // ========= PAY =========
+    el("btnPay").onclick = () => {
+      if (!selected) return;
+      const sessionId = lastClosed?.session_id;
+      if (!sessionId || !lastClosed || lastClosed.table_number !== selected.table_number || lastClosed.is_paid) return;
+
+      el("payMsg").textContent = "";
+      el("payInfo").textContent = `Session #${sessionId} — Total ${rupiah(lastClosed.grand_total || 0)}`;
+      el("total").value = Number(lastClosed.grand_total || 0);
+      el("paid").value = "";
+      el("change").value = "";
+      el("note").value = "";
+      applyPaymentMethodUI();
+      openModal("modalPay");
+      // auto-focus: cash -> Paid, non-cash -> Note
+      setTimeout(() => {
+        const m = el("method")?.value || "cash";
+        if (m === "cash") el("paid")?.focus();
+        else el("note")?.focus();
+      }, 50);
+    };
+
+    el("paid").oninput = () => {
+      const total = Number(el("total").value || 0);
+      const paid = Number(el("paid").value || 0);
+      el("change").value = Math.max(0, paid - total);
+    };
+
+
+    function applyPaymentMethodUI() {
+      const method = el("method")?.value || "cash";
+      const isCash = method === "cash";
+      const n1 = el("payCashOnly1");
+      const n2 = el("payCashOnly2");
+      if (n1) n1.style.display = isCash ? "" : "none";
+      if (n2) n2.style.display = isCash ? "" : "none";
+
+      // reset paid/change for non-cash
+      if (!isCash) {
+        setValue("paid", "");
+        setValue("change", "");
+      }
+    }
+
+    // update UI saat metode berubah
+    el("method").onchange = () => {
+      applyPaymentMethodUI();
+      // update kembalian jika cash
+      el("paid").dispatchEvent(new Event("input"));
+    };
+
+    // pay_enter_handlers
+    el("paid").onkeydown = (ev) => {
+      if (ev.key === "Enter") {
+        const m = el("method")?.value || "cash";
+        if (m !== "cash") return; // hanya cash
+        ev.preventDefault();
+        el("btnPayConfirm")?.click();
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        el("btnPayCancel")?.click();
+      }
+    };
+    el("note").onkeydown = (ev) => {
+      if (ev.key === "Enter") {
+        // untuk non-cash, enter di catatan = konfirmasi
+        const m = el("method")?.value || "cash";
+        if (m === "cash") return;
+        ev.preventDefault();
+        el("btnPayConfirm")?.click();
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        el("btnPayCancel")?.click();
+      }
+    };
+
+
+
+    el("btnPayCancel").onclick = () => closeModal("modalPay");
+
+    el("btnPayConfirm").onclick = async () => {
+      if (!selected) return;
+      const lc3 = loadLastClosed();
+          const sessionId = lc3?.session_id || selected.session?.session_id;
+      if (!sessionId) return;
+
+      try {
+        const method = el("method").value;
+        el("payMsg").textContent = "Memproses…";
+
+        const res = await apiFetch(API.PAYMENT(sessionId), {
+          method: "POST",
+          body: JSON.stringify({ method })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+        log(`PAY OK: session #${sessionId}, method=${method}`);
+        el("payMsg").textContent = "Pembayaran berhasil ✅";
+        closeModal("modalPay");
+        // ✅ setelah berhasil bayar: disable PAY, tapi PRINT tetap boleh
+        if (lastClosed) {
+          lastClosed.is_paid = true;
+          try { persistLastClosed(lastClosed); } catch(_) {}
+        }
+        renderAll();
+
+        // ✅ auto popup struk setelah bayar
+        openReceiptModal(sessionId);
+
+        // ✅ penting: refresh status supaya meja bisa START lagi tanpa klik meja lain
+        await loadStatus();
+        refreshSelectedFromStatus();
+        renderAll();
+      } catch (e) {
+        el("payMsg").textContent = "Gagal: " + e.message;
+        log("ERROR pay: " + e.message);
+      }
+    };
+
+    // ========= PRINT =========
+    el("btnPrint").onclick = () => {
+      if (!selected) return;
+      const lc3 = loadLastClosed();
+          const sessionId = lc3?.session_id || selected.session?.session_id;
+      if (!sessionId) return;
+      window.open(API.INVOICE(sessionId), "_blank");
+      log(`OPEN invoice: /invoice/${sessionId}`);
+    };
+
+    // ========= FOOTER =========
+    el("btnRefresh").onclick = () => loadStatus();
+    el("btnAuto").onclick = () => {
+      autoRefresh = !autoRefresh;
+      setText("btnAuto", `Auto Refresh: ${autoRefresh ? "ON" : "OFF"}`);
+      if (autoTimer) clearInterval(autoTimer);
+      if (autoRefresh) autoTimer = setInterval(loadStatus, 5000);
+    };
+
+    // ========= TOKEN =========
+    el("btnSaveToken").onclick = async () => {
+      setToken(el("token").value);
+      applyTokenUI();
+      log("Token tersimpan (localStorage).");
+      // test load menu fnb
+      await loadFnbItems();
+    };
+    el("btnClearToken").onclick = () => {
+      setToken("");
+      applyTokenUI();
+      log("Token dihapus.");
+    };
+
+    // ========= FNB =========
+    // ========= FNB (Draft Popup) =========
+const draftCart = new Map(); // key: fnb_item_id, value: {item, qty}
+
+function renderDraftMenu() {
+  const q = (el("fnbDraftQuery")?.value || "").trim().toLowerCase();
+  const box = el("fnbDraftMenu");
+  if (!box) return;
+  box.innerHTML = "";
+
+  if (!getToken()) {
+    box.innerHTML = `<div class="item"><div class="meta">Token kosong. Tempel token lalu SAVE.</div></div>`;
+    return;
+  }
+
+  const filtered = (fnbItems || []).filter(it => {
+    const nama = (it.nama || "").toLowerCase();
+    const kat  = (it.kategori || "").toLowerCase();
+    return !q || nama.includes(q) || kat.includes(q);
+  });
+
+  if (!filtered.length) {
+    box.innerHTML = `<div class="item"><div class="meta">Menu kosong / tidak ada hasil.</div></div>`;
+    return;
+  }
+
+  for (const it of filtered) {
+    const div = document.createElement("div");
+    div.className = "item";
+    const outMeta = `${it.kategori || "-"} • stok: ${it.stok} • ${rupiah(it.harga)}`;
+    // if stock is zero or less, disable the add button and show 'Habis'
+    if (Number(it.stok || 0) <= 0) {
+      div.innerHTML = `
+        <div>
+          <div class="name">${it.nama}</div>
+          <div class="meta">${outMeta}</div>
+        </div>
+        <button class="smallbtn" disabled style="opacity:0.6">Habis</button>
+      `;
+      // show quick toast when user taps the item (mobile friendly)
+      div.onclick = () => toast(`Stok ${it.nama} habis`);
+    } else {
+      div.innerHTML = `
+        <div>
+          <div class="name">${it.nama}</div>
+          <div class="meta">${outMeta}</div>
+        </div>
+        <button class="smallbtn btn-ok">+</button>
+      `;
+      div.onclick = () => addToDraft(it, 1);
+    }
+    box.appendChild(div);
+  }
+}
+
+function renderDraftCart() {
+  const box = el("fnbDraftCart");
+  const meta = el("fnbDraftMeta");
+  const totalEl = el("fnbDraftTotal");
+  if (!box || !meta || !totalEl) return;
+
+  box.innerHTML = "";
+  if (!selected || !selected.is_running || !selected.session?.session_id) {
+    meta.textContent = "Pilih meja RUNNING dulu.";
+    totalEl.textContent = "Rp 0";
+    return;
+  }
+
+  meta.textContent = `Meja ${selected.table_number} • Billing #${selected.session.session_id}`;
+  let total = 0;
+
+  const arr = Array.from(draftCart.values());
+  if (!arr.length) {
+    box.innerHTML = `<div class="item"><div class="meta">Cart draft kosong.</div></div>`;
+    totalEl.textContent = "Rp 0";
+    return;
+  }
+
+  for (const row of arr) {
+    const it = row.item;
+    const qty = row.qty;
+    const subtotal = Number(it.harga || 0) * Number(qty || 0);
+    total += subtotal;
+
+    const div = document.createElement("div");
+    div.className = "item";
+    div.innerHTML = `
+      <div>
+        <div class="name">${it.nama}</div>
+        <div class="meta">qty: ${qty} • ${rupiah(it.harga)} • subtotal: ${rupiah(subtotal)}</div>
+      </div>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button class="smallbtn btn-warn" data-act="minus">-</button>
+        <button class="smallbtn btn-danger" data-act="remove">X</button>
+      </div>
+    `;
+    div.querySelector('[data-act="minus"]').onclick = (ev) => { ev.stopPropagation(); addToDraft(it, -1); };
+    div.querySelector('[data-act="remove"]').onclick = (ev) => { ev.stopPropagation(); draftCart.delete(it.id); renderDraftCart(); };
+    box.appendChild(div);
+  }
+
+  totalEl.textContent = rupiah(total);
+}
+
+function addToDraft(it, delta) {
+  const cur = draftCart.get(it.id);
+  const nextQty = Math.max(0, (cur?.qty || 0) + delta);
+  if (nextQty <= 0) draftCart.delete(it.id);
+  else draftCart.set(it.id, { item: it, qty: nextQty });
+  renderDraftCart();
+}
+
+function openFnbDraft() {
+  if (!selected || !selected.is_running || !selected.session?.session_id) {
+    alert("Pilih meja yang RUNNING dulu.");
+    return;
+  }
+  if (!getToken()) {
+    alert("Token kosong. Tempel token lalu SAVE.");
+    return;
+  }
+
+  el("fnbDraftMsg").textContent = "";
+  el("fnbDraftQuery").value = "";
+  renderDraftMenu();
+  renderDraftCart();
+  openModal("modalFnbDraft");
+
+  // autofocus search biar cepat ketik
+  setTimeout(() => el("fnbDraftQuery")?.focus(), 30);
+}
+
+async function confirmFnbDraft() {
+  if (!selected || !selected.is_running || !selected.session?.session_id) return;
+  if (!getToken()) return;
+
+  const billingId = selected.session.session_id;
+  currentBillingId = billingId;
+
+  // pastikan order open ada
+  await ensureOrderAndLoadCart();
+
+  const items = Array.from(draftCart.values());
+  if (!items.length) {
+    el("fnbDraftMsg").textContent = "Cart draft masih kosong.";
+    return;
+  }
+
+  try {
+    el("btnFnbDraftConfirm").disabled = true;
+    el("fnbDraftMsg").textContent = "Mengirim ke billing…";
+
+    for (const row of items) {
+      const it = row.item;
+      const qty = Math.max(1, Number(row.qty || 1));
+      const res = await apiFetch(API.FNB_ADD_ITEM(currentOrderId), {
+        method: "POST",
+        body: JSON.stringify({ fnb_item_id: it.id, qty })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    }
+
+    draftCart.clear();
+    el("fnbDraftMsg").textContent = "OK ✅ Pesanan masuk billing.";
+    // close popup immediately for better UX, then refresh cart/menu in background
+    closeModal("modalFnbDraft");
+    try {
+      await loadCart();
+      await loadFnbItems();
+    } catch (e) {
+      // if background reload fails, re-open modal so user can retry/see the error
+      log('WARN reload after confirm failed: ' + e.message);
+      // keep UX gentle: show toast message instead of forcing modal
+      setText('fnbDraftMsg', 'Warning: reload gagal. Coba Refresh Cart.');
+    }
+  } catch (e) {
+    el("fnbDraftMsg").textContent = "Gagal: " + e.message;
+    log("ERROR draftConfirm: " + e.message);
+  } finally {
+    el("btnFnbDraftConfirm").disabled = false;
+  }
+}
+
+// Compatibility no-op: menu lama disembunyikan
+function renderMenu() { /* dipindah ke popup */ }
+
+
+
+    function renderCart(items = [], total = 0) {
+      const box = el("fnbCart");
+      box.innerHTML = "";
+
+      if (!currentBillingId || !currentOrderId) {
+        el("cartMeta").textContent = "Belum ada order (pilih meja RUNNING dulu).";
+        el("cartTotal").textContent = "Rp 0";
+        return;
+      }
+
+      el("cartMeta").textContent = `Billing #${currentBillingId} • Order #${currentOrderId}`;
+      el("cartTotal").textContent = rupiah(total || 0);
+
+      if (!items.length) {
+        box.innerHTML = `<div class="item"><div class="meta">Cart kosong.</div></div>`;
+        return;
+      }
+
+      for (const oi of items) {
+        const div = document.createElement("div");
+        div.className = "item";
+
+        // Support multiple response shapes:
+        // - FNB items: { id, fnb_item_id, nama, harga, qty, subtotal }
+        // - Legacy orders: { id, product_id, product_name, price, qty, subtotal }
+        // First try direct fields, then fallback to fnbItems lookup when possible.
+        let name = oi.nama || oi.product_name || null;
+        let harga = Number(oi.harga ?? oi.price ?? 0);
+        const qty = Number(oi.qty || 0);
+
+        if (!name) {
+          // try lookup from loaded fnbItems using fnb_item_id
+          if (oi.fnb_item_id && Array.isArray(fnbItems)) {
+            const fnb = fnbItems.find(x => Number(x.id) === Number(oi.fnb_item_id));
+            if (fnb) {
+              name = fnb.nama || fnb.name;
+              harga = Number(harga || fnb.harga || 0);
+            }
+          }
+        }
+
+        if (!name) {
+          // fallback generic label
+          name = oi.fnb_item_id ? `Item #${oi.fnb_item_id}` : (oi.product_id ? `Product #${oi.product_id}` : `Item #${oi.id}`);
+        }
+
+        const subtotal = Number(oi.subtotal ?? (harga * qty));
+
+        div.innerHTML = `
+          <div>
+            <div class="name">${name}</div>
+            <div class="meta">qty: ${qty} • ${rupiah(harga)} • subtotal: ${rupiah(subtotal)}</div>
+          </div>
+        `;
+        box.appendChild(div);
+      }
+    }
+
+    async function loadFnbItems() {
+      try {
+        setText("fnbHint", "Memuat menu…");
+        const res = await apiFetch(API.FNB_ITEMS);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        fnbItems = Array.isArray(data) ? data : [];
+        setText("fnbHint", `Menu loaded: ${fnbItems.length} item`);
+        renderMenu();
+        log(`FNB items loaded: ${fnbItems.length}`);
+      } catch (e) {
+        setText("fnbHint", "Gagal load menu. Pastikan token valid (owner/cashier).");
+        log("ERROR loadFnbItems: " + e.message);
+      }
+    }
+
+    async function ensureOrderAndLoadCart() {
+      if (!currentBillingId) return;
+      if (!getToken()) return;
+
+      try {
+        // coba ambil order open dulu
+        let order = null;
+        const resGet = await apiFetch(API.FNB_OPEN_ORDER_BY_BILLING(currentBillingId));
+        if (resGet.ok) {
+          order = await resGet.json();
+        } else {
+          // kalau 404, create
+          const resCreate = await apiFetch(API.FNB_GET_OR_CREATE_ORDER, {
+            method: "POST",
+            body: JSON.stringify({ billing_id: currentBillingId })
+          });
+          const dataCreate = await resCreate.json().catch(() => ({}));
+          if (!resCreate.ok) throw new Error(dataCreate.detail || `HTTP ${resCreate.status}`);
+          order = dataCreate;
+        }
+
+        currentOrderId = order.id;
+        await loadCart();
+      } catch (e) {
+        log("ERROR ensureOrder: " + e.message);
+      }
+    }
+
+    async function loadCart() {
+      if (!currentOrderId) return;
+      try {
+        const res = await apiFetch(API.FNB_ORDER_ITEMS(currentOrderId));
+        const items = await res.json().catch(() => ([]));
+        if (!res.ok) throw new Error((items && items.detail) || `HTTP ${res.status}`);
+
+        // total order diambil dari endpoint order (lebih gampang), tapi endpoint items tidak punya total.
+        // jadi kita hitung cepat dari item list:
+        const total = (Array.isArray(items) ? items : []).reduce((a, x) => a + Number(x.subtotal || 0), 0);
+        renderCart(Array.isArray(items) ? items : [], total);
+        log(`Cart loaded: ${Array.isArray(items) ? items.length : 0} item`);
+      } catch (e) {
+        log("ERROR loadCart: " + e.message);
+      }
+    }
+
+    async function onPickMenu(it) {
+      if (!selected || !selected.is_running || !selected.session?.session_id) {
+        alert("Pilih meja yang RUNNING dulu.");
+        return;
+      }
+      if (!getToken()) {
+        alert("Token kosong. Tempel token lalu SAVE.");
+        return;
+      }
+
+      currentBillingId = selected.session.session_id;
+      await ensureOrderAndLoadCart();
+
+      currentMenuPick = it;
+      el("qtyMsg").textContent = "";
+      el("qtyInfo").textContent = `${it.nama} • stok: ${it.stok} • harga: ${rupiah(it.harga)}`;
+      el("qty").value = "";
+      el("qtySubtotal").value = rupiah(it.harga);
+      openModal("modalQty");
+      // auto-focus ke Qty biar bisa langsung ketik
+      setTimeout(() => el("qty")?.focus(), 50);
+    }
+
+    el("qty").oninput = () => {
+      const raw = el("qty").value;
+
+      // boleh kosong (biar bisa ngetik)
+      if (raw === "") {
+        el("qtySubtotal").value = rupiah(0);
+        return;
+      }
+
+      let q = Number(raw);
+
+      // kalau bukan angka / negatif, reset
+      if (isNaN(q) || q < 0) {
+        el("qty").value = "";
+        el("qtySubtotal").value = rupiah(0);
+        return;
+      }
+
+      const harga = Number(currentMenuPick?.harga || 0);
+      el("qtySubtotal").value = rupiah(harga * q);
+    };
+
+    // tekan ENTER = langsung Tambah (seperti kasir pada umumnya)
+    el("qty").onkeydown = (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        el("btnQtyConfirm")?.click();
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        el("btnQtyCancel")?.click();
+      }
+    };
+
+
+    el("btnQtyCancel").onclick = () => closeModal("modalQty");
+
+    el("btnQtyConfirm").onclick = async () => {
+      if (!currentOrderId || !currentMenuPick) return;
+      try {
+        el("qtyMsg").textContent = "Memproses…";
+        const qty = Number(el("qty").value);
+        if (!qty || qty < 1) {
+          el("qtyMsg").textContent = "Qty minimal 1";
+          return;
+        }
+
+        const res = await apiFetch(API.FNB_ADD_ITEM(currentOrderId), {
+          method: "POST",
+          body: JSON.stringify({ fnb_item_id: currentMenuPick.id, qty })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+        log(`ADD FNB: item=${currentMenuPick.nama}, qty=${qty}, order_total=${data.order_total}`);
+        el("qtyMsg").textContent = "OK ✅";
+        closeModal("modalQty");
+
+        // reload cart + menu (stok berubah)
+        await loadCart();
+        await loadFnbItems();
+      } catch (e) {
+        el("qtyMsg").textContent = "Gagal: " + e.message;
+        log("ERROR addFnb: " + e.message);
+      }
+    };
+
+    async function removeCartItem(orderItemId) {
+      if (!currentOrderId) return;
+      try {
+        const res = await apiFetch(API.FNB_REMOVE_ITEM(currentOrderId, orderItemId), { method: "DELETE" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        log(`REMOVE cart item #${orderItemId} => total=${data.order_total}`);
+        await loadCart();
+        await loadFnbItems();
+      } catch (e) {
+        log("ERROR removeCartItem: " + e.message);
+      }
+    }
+
+    el("btnFnbReload").onclick = () => loadFnbItems();
+    el("btnOrderFnb").onclick = () => openFnbDraft();
+    el("btnFnbDraftReload").onclick = () => loadFnbItems();
+    el("fnbDraftQuery").oninput = () => renderDraftMenu();
+    el("btnFnbDraftCancel").onclick = () => closeModal("modalFnbDraft");
+    el("btnFnbDraftConfirm").onclick = () => confirmFnbDraft();
+    el("btnCartRefresh").onclick = () => ensureOrderAndLoadCart();
+    el("btnCartClearInfo").onclick = () => {
+      currentOrderId = null;
+      currentBillingId = null;
+      el("cartMeta").textContent = "Reset UI cart.";
+      el("fnbCart").innerHTML = "";
+      el("cartTotal").textContent = "Rp 0";
+      log("UI cart reset.");
+    };
+
+
+    el("btnReceiptClose")?.addEventListener("click", () => closeReceiptModal());
+
+    el("btnReceiptPrint")?.addEventListener("click", () => {
+      const frame = el("receiptFrame");
+      try {
+        frame?.contentWindow?.focus();
+        frame?.contentWindow?.print();
+      } catch (e) {
+        const info = el("receiptInfo")?.textContent || "";
+        const m = info.match(/#(\d+)/);
+        const sid = m ? m[1] : null;
+        if (sid) window.open(API.INVOICE(sid), "_blank");
+      }
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Escape") return;
+      if (el("modalReceipt")?.style.display === "flex") {
+        ev.preventDefault();
+        closeReceiptModal();
+      }
+    });
+
+
+
+    // bindings modalClosed
+    el("btnClosedClose")?.addEventListener("click", () => closeModal("modalClosed"));
+    el("btnClosedPay")?.addEventListener("click", () => {
+      closeModal("modalClosed");
+      el("btnPay")?.click();
+    });
+
+    el("btnClosedPrint")?.addEventListener("click", () => {
+      const lc = loadLastClosed();
+      if (!lc || !lc.session_id) return;
+      window.open(API.INVOICE(lc.session_id), "_blank");
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Escape") return;
+      if (el("modalClosed")?.style.display === "flex") {
+        ev.preventDefault();
+        closeModal("modalClosed");
+      }
+    });
+
+
+    // ========= INIT =========
+    (function init() {
+      logBox = el("log");
+
+      // Drawer bindings
+      el("btnDrawer")?.addEventListener("click", () => toggleDrawer(true));
+      el("btnDrawerClose")?.addEventListener("click", () => toggleDrawer(false));
+      el("drawerOverlay")?.addEventListener("click", () => toggleDrawer(false));
+      el("btnSettingsClose")?.addEventListener("click", () => { closePanel("panelSettings"); toggleDrawer(false); });
+      el("btnSettingsBack")?.addEventListener("click", () => { closePanel("panelSettings"); toggleDrawer(true); });
+
+      // Drawer navigation
+      document.querySelectorAll(".drawer-item").forEach(item => {
+        item.addEventListener("click", () => {
+          const page = item.getAttribute("data-page");
+          setActiveDrawer(page);
+          if (page === "settings") openPanel("panelSettings");
+          else closePanel("panelSettings");
+          toggleDrawer(false);
+        });
+      });
+
+      // ESC closes drawer / settings panel (tidak ganggu modal yang sudah pakai ESC)
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key !== "Escape") return;
+        // kalau modalPay/modalQty/modalStart sedang terbuka, biarkan handler modal yang menangani
+        const anyModalOpen = ["modalStart","modalQty","modalPay"].some(id => el(id)?.style.display === "flex");
+        if (anyModalOpen) return;
+        if (el("panelSettings")?.style.display === "block") closePanel("panelSettings");
+        if (el("drawer")?.style.display === "flex") toggleDrawer(false);
+      });
+
+      applyTokenUI();
+      ping();
+      loadStatus();
+      if (getToken()) loadFnbItems();
+
+      autoTimer = setInterval(() => { if (autoRefresh) loadStatus(); }, 5000);
+      setInterval(ping, 8000);
+
+      log("UI STEP 2 siap. Tempel token → SAVE → pilih meja RUNNING → add F&B.");
+    })();
+  </script>
+</body>
+</html>

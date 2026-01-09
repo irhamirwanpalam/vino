@@ -1,0 +1,21 @@
+
+# Fix run at 2026-01-09T14:01:58.159157
+UPDATE sessions SET total_amount=63000 WHERE id=80
+UPDATE fnb_orders SET status=paid WHERE id=72
+UPDATE sessions SET total_amount=149250 WHERE id=78
+UPDATE fnb_orders SET status=paid WHERE id=70
+UPDATE sessions SET total_amount=138250 WHERE id=77
+UPDATE fnb_orders SET status=paid WHERE id=69
+UPDATE sessions SET total_amount=22250 WHERE id=73
+UPDATE fnb_orders SET status=paid WHERE id=65
+UPDATE sessions SET total_amount=86000 WHERE id=72
+UPDATE fnb_orders SET status=paid WHERE id=64
+UPDATE sessions SET total_amount=21250 WHERE id=67
+UPDATE fnb_orders SET status=paid WHERE id=60
+UPDATE sessions SET total_amount=5500 WHERE id=63
+UPDATE fnb_orders SET status=paid WHERE id=56
+UPDATE orders SET status=paid WHERE id=3
+UPDATE sessions SET total_amount=27750 WHERE id=62
+UPDATE fnb_orders SET status=paid WHERE id=55
+UPDATE sessions SET total_amount=10750 WHERE id=8
+UPDATE fnb_orders SET status=paid WHERE id=3
