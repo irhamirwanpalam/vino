@@ -11,10 +11,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.database import get_db
 from app.models import User
-
-# GANTI INI sebelum production (online)
-SECRET_KEY = "CHANGE_ME_TO_A_LONG_RANDOM_SECRET"
-TOKEN_TTL_SECONDS = 60 * 60 * 24  # 24 jam
+from app.config import SECRET_KEY, TOKEN_TTL_SECONDS
 
 bearer = HTTPBearer(auto_error=False, scheme_name="BearerAuth")
 
@@ -100,8 +97,20 @@ def get_current_user(
 
 
 def require_roles(*roles: str):
+    # normalize roles so older scripts using Indonesian names (e.g. 'kasir') remain compatible
+    def _normalize(r: str) -> str:
+        if r is None:
+            return r
+        r = r.strip().lower()
+        if r == 'kasir':
+            return 'cashier'
+        return r
+
+    normalized_allowed = { _normalize(r) for r in roles }
+
     def _dep(user: User = Depends(get_current_user)) -> User:
-        if user.role not in roles:
+        user_role = _normalize(getattr(user, 'role', None))
+        if user_role not in normalized_allowed:
             raise HTTPException(403, "Akses ditolak")
         return user
     return _dep

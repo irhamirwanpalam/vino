@@ -2,7 +2,7 @@ import math
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session as DbSession
 
 from app.database import get_db
@@ -14,6 +14,7 @@ from app.models import (
     PricingRule,
     FnbOrder,   # penting untuk close session
     Order,      # include legacy Order totals when closing
+    AuditLog,
 )
 from app.models import TableType
 
@@ -340,6 +341,11 @@ def close_session(session_id: int, db: DbSession = Depends(get_db)):
 
         db.commit()
         db.refresh(stopped)
+        try:
+            db.add(AuditLog(actor=None, action='CLOSE_SESSION', object_type='session', object_id=stopped.id, note=f'grand_total={grand_total}'))
+            db.commit()
+        except Exception:
+            db.rollback()
 
         return {
             "message": "Close bill OK",

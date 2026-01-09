@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session as DbSession
 from datetime import datetime
 
 from app.database import get_db
-from app.models import Session as PlaySession
+from app.models import Session as PlaySession, AuditLog
 from app.auth import require_roles
 
 router = APIRouter(prefix="/payments", tags=["Payments"])
@@ -14,7 +14,7 @@ def pay_session(
     session_id: int,
     payload: dict,
     db: DbSession = Depends(get_db),
-    user=Depends(require_roles("kasir", "owner")),
+    user=Depends(require_roles("cashier", "owner")),
 ):
     """
     Payload contoh:
@@ -47,6 +47,12 @@ def pay_session(
 
     db.commit()
     db.refresh(s)
+
+    try:
+        db.add(AuditLog(actor=getattr(user, 'username', None), action='PAY_SESSION', object_type='session', object_id=s.id, note=f'method={method}'))
+        db.commit()
+    except Exception:
+        db.rollback()
 
     return {
         "message": "Pembayaran berhasil",

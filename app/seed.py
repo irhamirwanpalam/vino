@@ -27,11 +27,11 @@ def seed_initial_data():
             db.add(Promo(name="Main 3 Gratis 1", buy_hours=3, free_hours=1, is_active=True))
             db.commit()
 
-        # 10 meja default (1-6 = 9feet, 7-10 = 7feet)
-        for n in range(1, 11):
+        # Default meja slots: 25 meja (1-15 = 9feet, 16-25 = 7feet)
+        for n in range(1, 26):
             existing = db.execute(select(BilliardTable).where(BilliardTable.table_number == n)).scalar_one_or_none()
             if not existing:
-                default_type_id = type_9.id if n <= 6 else type_7.id
+                default_type_id = type_9.id if n <= 15 else type_7.id
                 db.add(BilliardTable(table_number=n, table_type_id=default_type_id, is_active=True))
 
         db.commit()

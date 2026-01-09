@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session as DbSession
 from sqlalchemy import select
 
 from app.database import get_db
-from app.models import Order, OrderItem, Session as PlaySession, Product
+from app.models import Order, OrderItem, Session as PlaySession, Product, AuditLog
 
 router = APIRouter(prefix="/orders", tags=["Orders (F&B)"])
 
@@ -82,6 +82,11 @@ def lock_order(session_id: int, db: DbSession = Depends(get_db)):
 
     order.status = "locked"
     db.commit()
+    try:
+        db.add(AuditLog(actor=None, action='LOCK_ORDER', object_type='order', object_id=order.id, note=f'session_id={session_id}'))
+        db.commit()
+    except Exception:
+        db.rollback()
     return {"message": "Order dikunci"}
 
 

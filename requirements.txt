@@ -5,3 +5,4 @@ pydantic
 pytest
 requests
 Jinja2
+alembic

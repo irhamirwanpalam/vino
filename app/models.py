@@ -205,6 +205,22 @@ class ProductStockLog(Base):
 
     product = relationship("Product")
 # =========================
+# AUDIT LOGS
+# =========================
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    actor = Column(String(100), nullable=True)  # username or system
+    action = Column(String(100), nullable=False)  # e.g., CLOSE_SESSION, PAY_SESSION, LOCK_ORDER
+    object_type = Column(String(50), nullable=True)
+    object_id = Column(Integer, nullable=True)
+    note = Column(String(255), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    # optional relationship helpers omitted to keep decoupling
+# =========================
 # USERS (AUTH)
 # =========================
 

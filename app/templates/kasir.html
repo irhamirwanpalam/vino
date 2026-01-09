@@ -188,6 +188,9 @@
         <button id="btnClearToken">CLEAR</button>
       </div>
       <div class="pill" id="ping">API: checking…</div>
+      <div style="margin-left:8px;">
+        <button id="btnOwnerMode" class="pill">Owner Mode</button>
+      </div>
     </div>
   </header>
 
@@ -319,6 +322,90 @@
     </div>
     <div class="muted" style="margin-top:8px; text-align:right;">Powered by <b>PUTRA PRADIPTA</b></div>
   </div>
+
+  <script>
+    const API_BASE = '';
+    let token = localStorage.getItem('token') || '';
+    let selectedTable = null;
+    let ownerMode = false;
+
+    function setToken(t){ token = t; localStorage.setItem('token', t); }
+
+    async function api(path, opts={}){
+      opts.headers = opts.headers || {};
+      if(token) opts.headers['Authorization']='Bearer '+token;
+      const res = await fetch(API_BASE + path, opts);
+      if(!res.ok) throw new Error(await res.text());
+      return res.json();
+    }
+
+    function renderTile(t){
+      const div = document.createElement('div');
+      div.className = 'tile' + (t.is_active? '' : ' nonaktif') + (t.table_number===selectedTable? ' selected':'');
+      div.dataset.tableNumber = t.table_number;
+      const running = (t.running? 'running' : 'idle');
+      div.innerHTML = `<div style="font-weight:900;font-size:18px;">Meja ${t.table_number}</div><div style="margin-top:8px;"><span class='badge ${running}'>${running.toUpperCase()}</span></div>`;
+      if(ownerMode){
+        const btn = document.createElement('button'); btn.className='smallbtn'; btn.style.marginTop='8px';
+        btn.textContent = t.is_active? 'Disable' : 'Enable';
+        btn.onclick = async (e)=>{
+          e.stopPropagation();
+          try{
+            await api('/tables/toggle/'+t.id, { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({is_active: !t.is_active}) });
+            loadTables();
+          }catch(err){ alert('Error: '+err.message); }
+        };
+        div.appendChild(btn);
+      }
+      div.onclick = ()=>{ if(!t.is_active) return; selectedTable = t.table_number; document.querySelectorAll('.tile').forEach(el=>el.classList.remove('selected')); div.classList.add('selected'); loadDetail(t); };
+      return div;
+    }
+
+    async function loadTables(){
+      try{
+        const list = await api('/tables/');
+        const grid = document.getElementById('grid'); grid.innerHTML='';
+        // ensure 25 slots
+        for(let i=1;i<=25;i++){
+          let t = list.find(x=>x.table_number===i);
+          if(!t) t = {id:null, table_number:i, is_active:false, running:false};
+          grid.appendChild(renderTile(t));
+        }
+        document.getElementById('msg').textContent = 'Loaded ' + list.length + ' tables.';
+      }catch(err){ document.getElementById('msg').textContent = 'Gagal load meja'; }
+    }
+
+    async function loadDetail(t){
+      const d = document.getElementById('detail'); d.innerHTML = `<div><b>Meja ${t.table_number}</b></div><div class='muted'>Tipe: ${t.table_type?.name || '-'}</div>`;
+      document.getElementById('btnStart').disabled = !t.is_active;
+      document.getElementById('btnClose').disabled = true;
+      document.getElementById('btnPay').disabled = true;
+      document.getElementById('btnPrint').disabled = false;
+    }
+
+    document.getElementById('btnRefresh').onclick = ()=>loadTables();
+    document.getElementById('btnOwnerMode').onclick = (e)=>{ ownerMode = !ownerMode; e.target.textContent = ownerMode? 'Owner Mode: ON' : 'Owner Mode'; loadTables(); };
+
+    document.getElementById('btnSaveToken').onclick = ()=>{ const v=document.getElementById('token').value; setToken(v); alert('Token saved'); };
+    document.getElementById('btnClearToken').onclick = ()=>{ setToken(''); document.getElementById('token').value=''; alert('Token cleared'); };
+
+    // Start/Stop actions by table number
+    document.getElementById('btnStart').onclick = async ()=>{
+      if(!selectedTable){ alert('Pilih meja dulu'); return; }
+      const mode = document.getElementById('startMode').value;
+      const payload = mode==='open'? {table_number:selectedTable} : {table_number:selectedTable, input_hours: parseInt(document.getElementById('inputHours').value||1)};
+      try{
+        const res = await api('/sessions/' + (mode==='open'? 'start' : 'start-hours'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+        alert('Session started: '+res.id);
+        loadTables();
+      }catch(err){ alert('Start failed: '+err.message); }
+    };
+
+    document.getElementById('btnClose').onclick = async ()=>{ /* can call close endpoint; omitted for brevity */ };
+
+    // initial
+    (async ()=>{ try{ document.getElementById('token').value = token || ''; await loadTables(); document.getElementById('ping').textContent='API: OK'; }catch(e){ document.getElementById('ping').textContent='API: down'; } })();
+  </script>
 
   <!-- MODAL START -->
   <div id="modalStart" class="modal">
