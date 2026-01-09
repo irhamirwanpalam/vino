@@ -2,6 +2,7 @@ from sqlalchemy import select
 from .database import SessionLocal
 from .models import TableType, BilliardTable, Promo
 from .models import Product
+from .models import FnbItem
 
 
 def seed_initial_data():
@@ -35,6 +36,18 @@ def seed_initial_data():
                 default_type_id = type_9.id if n <= 15 else type_7.id
                 db.add(BilliardTable(table_number=n, table_type_id=default_type_id, is_active=True))
 
+        db.commit()
+
+        # seed F&B items for demo/testing
+        demo_fnb = [
+            {"nama": "Es Teh Manis", "kategori": "DRINK", "harga": 5000, "stok": 50},
+            {"nama": "Es Jeruk", "kategori": "DRINK", "harga": 5000, "stok": 40},
+            {"nama": "Mie Goreng", "kategori": "FOOD", "harga": 10000, "stok": 30},
+        ]
+        for it in demo_fnb:
+            exists = db.execute(select(FnbItem).where(FnbItem.nama == it['nama'])).scalar_one_or_none()
+            if not exists:
+                db.add(FnbItem(nama=it['nama'], kategori=it['kategori'], harga=it['harga'], stok=it['stok'], is_active=1))
         db.commit()
 
         # Seed some default products for F&B (so tests and UI have items)
